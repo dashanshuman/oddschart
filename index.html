@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OddsChart — MLB Betting Lines</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --font: 'Libre Franklin', sans-serif;
+    --mono: 'DM Mono', monospace;
+    --red: #C8102E;
+    --green: #1a7a4a;
+    --gray-50: #f8f8f7;
+    --gray-100: #f0efec;
+    --gray-200: #e2e1dc;
+    --gray-400: #9e9d97;
+    --gray-600: #5c5b56;
+    --gray-900: #1a1a18;
+    --border: 1px solid var(--gray-200);
+    --radius: 8px;
+    --live-dot: #1a7a4a;
+  }
+  body { font-family: var(--font); background: var(--gray-50); color: var(--gray-900); min-height: 100vh; font-size: 14px; line-height: 1.5; }
+
+  nav { background: #fff; border-bottom: var(--border); padding: 0 2rem; display: flex; align-items: center; justify-content: space-between; height: 56px; position: sticky; top: 0; z-index: 100; }
+  .nav-logo { font-size: 18px; font-weight: 700; letter-spacing: -0.5px; color: var(--gray-900); text-decoration: none; }
+  .nav-logo span { color: var(--red); }
+  .nav-meta { font-size: 12px; color: var(--gray-400); font-family: var(--mono); }
+  .nav-tabs { display: flex; gap: 0; height: 100%; align-items: stretch; }
+  .nav-tab { display: flex; align-items: center; padding: 0 1rem; font-size: 13px; font-weight: 500; color: var(--gray-600); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s; text-decoration: none; margin-top: 2px; }
+  .nav-tab.active, .nav-tab:hover { color: var(--gray-900); border-bottom-color: var(--red); }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+  .page-header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1.5rem; }
+  .page-title { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+  .page-subtitle { font-size: 13px; color: var(--gray-400); margin-top: 2px; }
+
+  .filters { display: flex; gap: 8px; margin-bottom: 1.25rem; flex-wrap: wrap; }
+  .filter-btn { padding: 5px 14px; border-radius: 99px; border: var(--border); background: #fff; font-size: 12px; font-weight: 500; color: var(--gray-600); cursor: pointer; font-family: var(--font); transition: all 0.15s; }
+  .filter-btn:hover { background: var(--gray-50); }
+  .filter-btn.active { background: var(--gray-900); color: #fff; border-color: var(--gray-900); }
+
+  .games-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .game-card { background: #fff; border: var(--border); border-radius: var(--radius); overflow: hidden; cursor: pointer; transition: box-shadow 0.15s, border-color 0.15s; }
+  .game-card:hover { border-color: var(--gray-400); }
+  .game-card.live { border-left: 3px solid var(--live-dot); }
+  .game-card.expanded { border-color: var(--gray-400); }
+
+  .game-header { display: grid; grid-template-columns: 130px 1fr 1fr 1fr 1fr 32px; align-items: center; padding: 12px 16px; gap: 8px; }
+
+  .game-status { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--gray-400); }
+  .game-status.live-status { color: var(--live-dot); display: flex; align-items: center; gap: 5px; }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--live-dot); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+  .game-time { font-size: 12px; color: var(--gray-400); font-family: var(--mono); margin-top: 2px; }
+
+  .score-display { display: flex; flex-direction: column; gap: 2px; }
+  .score-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; }
+  .score-team { font-weight: 500; }
+  .score-num { font-family: var(--mono); font-weight: 600; font-size: 15px; min-width: 20px; text-align: right; }
+  .score-num.winning { color: var(--green); }
+
+  .market-group { }
+  .market-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--gray-400); margin-bottom: 4px; }
+  .market-odds { display: flex; gap: 5px; flex-wrap: wrap; }
+
+  .odds-pill { display: flex; flex-direction: column; align-items: center; background: var(--gray-50); border: var(--border); border-radius: 6px; padding: 4px 8px; min-width: 58px; }
+  .odds-pill .team-abbr { font-size: 10px; color: var(--gray-400); font-weight: 600; font-family: var(--mono); }
+  .odds-pill .odds-val { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--gray-900); }
+  .odds-val.pos { color: var(--green); }
+  .odds-val.heavy-neg { color: var(--red); }
+
+  .expand-icon { color: var(--gray-400); font-size: 16px; transition: transform 0.2s; text-align: center; user-select: none; }
+  .game-card.expanded .expand-icon { transform: rotate(180deg); }
+
+  .game-detail { display: none; border-top: var(--border); background: var(--gray-50); padding: 20px; }
+  .game-card.expanded .game-detail { display: block; }
+
+  .detail-section-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--gray-400); margin-bottom: 14px; }
+
+  .charts-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 700px) { .charts-grid { grid-template-columns: 1fr; } }
+
+  .chart-card { background: #fff; border: var(--border); border-radius: var(--radius); padding: 14px; }
+  .chart-title { font-size: 12px; font-weight: 600; color: var(--gray-600); margin-bottom: 10px; }
+  .chart-wrap { position: relative; height: 160px; }
+
+  .state-msg { text-align: center; padding: 4rem 2rem; color: var(--gray-400); }
+  .state-msg .icon { font-size: 32px; margin-bottom: 12px; }
+  .state-msg h3 { font-size: 16px; font-weight: 600; color: var(--gray-600); margin-bottom: 6px; }
+  .state-msg p { font-size: 13px; }
+
+  .stat-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .stat-pill { background: #fff; border: var(--border); border-radius: 6px; padding: 6px 12px; font-size: 12px; }
+  .stat-pill span { color: var(--gray-400); margin-right: 4px; }
+  .stat-pill strong { font-family: var(--mono); }
+
+  .no-data-banner { background: #fff8e1; border: 1px solid #ffe082; border-radius: var(--radius); padding: 12px 16px; font-size: 13px; color: #7a6000; margin-bottom: 1rem; display: none; }
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="#">Odds<span>Chart</span></a>
+  <div class="nav-tabs">
+    <a class="nav-tab active" href="#">MLB</a>
+    <a class="nav-tab" href="#" style="color:#ccc;cursor:default;">NFL</a>
+    <a class="nav-tab" href="#" style="color:#ccc;cursor:default;">NBA</a>
+    <a class="nav-tab" href="#" style="color:#ccc;cursor:default;">NHL</a>
+  </div>
+  <div class="nav-meta" id="last-updated">Loading...</div>
+</nav>
+
+<main>
+  <div class="page-header">
+    <div>
+      <div class="page-title">Today's MLB Lines</div>
+      <div class="page-subtitle">DraftKings odds · Updated every 5 minutes</div>
+    </div>
+  </div>
+  <div class="filters">
+    <button class="filter-btn active" onclick="setFilter('all',this)">All Games</button>
+    <button class="filter-btn" onclick="setFilter('live',this)">Live</button>
+    <button class="filter-btn" onclick="setFilter('upcoming',this)">Upcoming</button>
+  </div>
+  <div class="no-data-banner" id="no-data-banner">⚠️ Could not load odds data. The scraper may be offline or no games are scheduled today.</div>
+  <div class="games-list" id="games-list">
+    <div class="state-msg"><div class="icon">⏳</div><h3>Loading games...</h3><p>Fetching today's MLB lines from DraftKings</p></div>
+  </div>
+</main>
+
+<script>
+const SUPABASE_URL = 'https://cyunzplvfpsanbrrtxni.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_30mNwIltDjEyAFxz_kOhOQ_OmDRQPld';
+
+// Known MLB team abbreviations extracted from DraftKings full names
+const TEAM_ABBR = {
+  'Athletics': "OAK", 'A\'s': "OAK",
+  'Angels': "LAA", 'Astros': "HOU", 'Blue Jays': "TOR",
+  'Braves': "ATL", 'Brewers': "MIL", 'Cardinals': "STL",
+  'Cubs': "CHC", 'Diamondbacks': "ARI", 'Dodgers': "LAD",
+  'Giants': "SFG", 'Guardians': "CLE", 'Mariners': "SEA",
+  'Marlins': "MIA", 'Mets': "NYM", 'Nationals': "WAS",
+  'Orioles': "BAL", 'Padres': "SD", 'Phillies': "PHI",
+  'Pirates': "PIT", 'Rangers': "TEX", 'Rays': "TB",
+  'Red Sox': "BOS", 'Reds': "CIN", 'Rockies': "COL",
+  'Royals': "KC", 'Tigers': "DET", 'Twins': "MIN",
+  'White Sox': "CWS", 'Yankees': "NYY"
+};
+
+function getAbbr(label) {
+  for (const [name, abbr] of Object.entries(TEAM_ABBR)) {
+    if (label.includes(name)) return abbr;
+  }
+  // fallback: last word up to 3 chars
+  const words = label.trim().split(' ');
+  return words[words.length - 1].substring(0, 3).toUpperCase();
+}
+
+let allGames = [];
+let activeFilter = 'all';
+let expandedId = null;
+let chartInstances = {};
+
+function supaFetch(query) {
+  return fetch(`${SUPABASE_URL}/rest/v1/${query}`, {
+    headers: {
+      'apikey': SUPABASE_KEY,
+      'Authorization': `Bearer ${SUPABASE_KEY}`,
+      'Content-Type': 'application/json'
+    }
+  }).then(r => r.json());
+}
+
+function todayRange() {
+  const now = new Date();
+  const et = new Date(now.toLocaleString('en-US', { timeZone: 'America/New_York' }));
+  const y = et.getFullYear(), m = String(et.getMonth()+1).padStart(2,'0'), d = String(et.getDate()).padStart(2,'0');
+  const start = new Date(`${y}-${m}-${d}T00:00:00-04:00`).toISOString();
+  const end   = new Date(`${y}-${m}-${d}T23:59:59-04:00`).toISOString();
+  return { start, end };
+}
+
+async function loadGames() {
+  try {
+    const { start, end } = todayRange();
+    const rows = await supaFetch(
+      `odds?sportsbook=eq.draftkings&sport=eq.mlb` +
+      `&polled_at=gte.${start}&polled_at=lte.${end}` +
+      `&order=polled_at.desc&limit=5000`
+    );
+
+    if (!rows || rows.length === 0) {
+      document.getElementById('no-data-banner').style.display = 'block';
+      document.getElementById('games-list').innerHTML = `<div class="state-msg"><div class="icon">⚾</div><h3>No games found for today</h3><p>Check back when games are scheduled, or make sure the scraper is running.</p></div>`;
+      return;
+    }
+
+    document.getElementById('no-data-banner').style.display = 'none';
+    const latestPoll = rows[0].polled_at;
+    document.getElementById('last-updated').textContent =
+      'Updated ' + new Date(latestPoll).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }) + ' ET';
+
+    allGames = buildGames(rows);
+    renderGames();
+  } catch(e) {
+    console.error(e);
+    document.getElementById('no-data-banner').style.display = 'block';
+    document.getElementById('games-list').innerHTML = `<div class="state-msg"><div class="icon">⚠️</div><h3>Failed to load data</h3><p>Check the browser console for details.</p></div>`;
+  }
+}
+
+function buildGames(rows) {
+  const events = {};
+  const latestPollTime = rows[0].polled_at;
+
+  rows.forEach(row => {
+    const eid = row.event_id;
+    if (!events[eid]) {
+      events[eid] = {
+        id: eid, name: row.event_name,
+        status: row.status, period: row.period,
+        home_team: row.home_team, away_team: row.away_team,
+        home_score: row.home_score, away_score: row.away_score,
+        start_time: row.start_time, latest_poll: latestPollTime,
+        markets: {}, history: {}
+      };
+    }
+    const g = events[eid];
+
+    // Update live info from most recent poll
+    if (row.polled_at === latestPollTime) {
+      g.status = row.status; g.period = row.period;
+      g.home_score = row.home_score; g.away_score = row.away_score;
+    }
+
+    // Latest market odds (only from most recent poll)
+    if (row.polled_at === latestPollTime) {
+      if (!g.markets[row.market]) g.markets[row.market] = {};
+      g.markets[row.market][row.label] = { odds: row.odds, line: row.line };
+    }
+
+    // Full history for charts
+    if (!g.history[row.market]) g.history[row.market] = {};
+    if (!g.history[row.market][row.label]) g.history[row.market][row.label] = [];
+    // Only add if not duplicate timestamp
+    const existing = g.history[row.market][row.label];
+    if (!existing.length || existing[existing.length-1].t !== row.polled_at) {
+      g.history[row.market][row.label].push({ t: row.polled_at, o: row.odds });
+    }
+  });
+
+  return Object.values(events).sort((a, b) => {
+    const aLive = a.status === 'STARTED' ? 0 : 1;
+    const bLive = b.status === 'STARTED' ? 0 : 1;
+    if (aLive !== bLive) return aLive - bLive;
+    return new Date(a.start_time) - new Date(b.start_time);
+  });
+}
+
+function setFilter(f, btn) {
+  activeFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderGames();
+}
+
+function renderGames() {
+  const filtered = allGames.filter(g => {
+    if (activeFilter === 'live') return g.status === 'STARTED';
+    if (activeFilter === 'upcoming') return g.status !== 'STARTED' && g.status !== 'FINAL';
+    return true;
+  });
+
+  const list = document.getElementById('games-list');
+  if (filtered.length === 0) {
+    list.innerHTML = `<div class="state-msg"><div class="icon">⚾</div><h3>No games match this filter</h3></div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map(g => gameCardHTML(g)).join('');
+
+  filtered.forEach(g => {
+    if (g.id === expandedId) {
+      const card = document.getElementById('card-' + g.id);
+      if (card) { card.classList.add('expanded'); renderCharts(g); }
+    }
+  });
+}
+
+function formatOdds(o) {
+  if (!o) return '—';
+  const clean = o.replace('−', '-');
+  const n = parseInt(clean);
+  return n > 0 ? '+' + n : '' + n;
+}
+
+function oddsClass(o) {
+  if (!o) return '';
+  const n = parseInt(o.replace('−', '-'));
+  if (n > 0) return 'pos';
+  if (n < -200) return 'heavy-neg';
+  return '';
+}
+
+function gameCardHTML(g) {
+  const isLive = g.status === 'STARTED';
+  const ml  = g.markets['Moneyline'] || {};
+  const rl  = g.markets['Run Line']  || {};
+  const tot = g.markets['Total']     || {};
+
+  const mlEntries  = Object.entries(ml);
+  const rlEntries  = Object.entries(rl);
+  const totEntries = Object.entries(tot);
+
+  const startET = g.start_time
+    ? new Date(g.start_time).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' })
+    : '';
+
+  const homeScore = parseInt(g.home_score || 0);
+  const awayScore = parseInt(g.away_score || 0);
+
+  const statusHTML = isLive
+    ? `<div class="game-status live-status"><div class="live-dot"></div>${g.period || 'Live'}</div>`
+    : `<div class="game-status">${g.status === 'FINAL' ? 'Final' : 'Upcoming'}</div>`;
+
+  const scoreHTML = isLive || g.status === 'FINAL'
+    ? `<div class="score-display">
+        <div class="score-row"><span class="score-team">${g.away_team}</span><span class="score-num ${awayScore > homeScore ? 'winning' : ''}">${g.away_score || 0}</span></div>
+        <div class="score-row"><span class="score-team">${g.home_team}</span><span class="score-num ${homeScore > awayScore ? 'winning' : ''}">${g.home_score || 0}</span></div>
+      </div>`
+    : `<div class="score-display">
+        <div class="score-row"><span class="score-team">${g.away_team}</span></div>
+        <div class="score-row"><span class="score-team">${g.home_team}</span></div>
+      </div>`;
+
+  function pillsHTML(entries) {
+    return entries.map(([label, data]) => `
+      <div class="odds-pill">
+        <span class="team-abbr">${getAbbr(label)}</span>
+        <span class="odds-val ${oddsClass(data.odds)}">${formatOdds(data.odds)}${data.line ? ' <small style="font-size:10px;color:var(--gray-400)">'+data.line+'</small>' : ''}</span>
+      </div>`).join('');
+  }
+
+  return `
+  <div class="game-card ${isLive ? 'live' : ''}" id="card-${g.id}" onclick="toggleExpand('${g.id}')">
+    <div class="game-header">
+      <div class="game-meta">
+        ${statusHTML}
+        <div class="game-time">${isLive ? '' : startET + ' ET'}</div>
+      </div>
+      ${scoreHTML}
+      <div class="market-group">
+        <div class="market-label">Moneyline</div>
+        <div class="market-odds">${pillsHTML(mlEntries)}</div>
+      </div>
+      <div class="market-group">
+        <div class="market-label">Run Line</div>
+        <div class="market-odds">${pillsHTML(rlEntries)}</div>
+      </div>
+      <div class="market-group">
+        <div class="market-label">Total</div>
+        <div class="market-odds">${pillsHTML(totEntries)}</div>
+      </div>
+      <div class="expand-icon">▾</div>
+    </div>
+    <div class="game-detail" id="detail-${g.id}">
+      <div class="detail-section-title">Line Movement — DraftKings</div>
+      <div class="charts-grid">
+        <div class="chart-card"><div class="chart-title">Moneyline</div><div class="chart-wrap"><canvas id="chart-ml-${g.id}"></canvas></div></div>
+        <div class="chart-card"><div class="chart-title">Run Line</div><div class="chart-wrap"><canvas id="chart-rl-${g.id}"></canvas></div></div>
+        <div class="chart-card"><div class="chart-title">Total (Over/Under)</div><div class="chart-wrap"><canvas id="chart-tot-${g.id}"></canvas></div></div>
+      </div>
+      <div class="stat-row" id="stats-${g.id}"></div>
+    </div>
+  </div>`;
+}
+
+function toggleExpand(id) {
+  const card = document.getElementById('card-' + id);
+  const wasExpanded = expandedId === id;
+  document.querySelectorAll('.game-card').forEach(c => c.classList.remove('expanded'));
+  Object.values(chartInstances).forEach(c => c.destroy());
+  chartInstances = {};
+  expandedId = null;
+  if (!wasExpanded) {
+    card.classList.add('expanded');
+    expandedId = id;
+    const game = allGames.find(g => g.id === id);
+    if (game) setTimeout(() => renderCharts(game), 50);
+  }
+}
+
+function parseOddsNum(o) {
+  if (!o) return null;
+  return parseInt(o.replace('−', '-').replace('+', ''));
+}
+
+function renderCharts(game) {
+  const marketMap = { 'Moneyline': 'ml', 'Run Line': 'rl', 'Total': 'tot' };
+  const COLORS = ['#C8102E', '#1a1a18', '#1a7a4a', '#9e9d97'];
+
+  Object.entries(marketMap).forEach(([mktName, suffix]) => {
+    const canvasId = `chart-${suffix}-${game.id}`;
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+
+    const hist = game.history[mktName] || {};
+    const labels_set = new Set();
+    Object.values(hist).forEach(pts => pts.forEach(p => labels_set.add(p.t)));
+    const labels = [...labels_set].sort();
+    const timeLabels = labels.map(t =>
+      new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' })
+    );
+
+    const datasets = Object.entries(hist).map(([label, pts], i) => {
+      const ptMap = {};
+      pts.forEach(p => { ptMap[p.t] = parseOddsNum(p.o); });
+      return {
+        label: getAbbr(label),
+        data: labels.map(t => ptMap[t] ?? null),
+        borderColor: COLORS[i % COLORS.length],
+        backgroundColor: 'transparent',
+        borderWidth: 2,
+        pointRadius: 3,
+        tension: 0.3,
+        spanGaps: true
+      };
+    });
+
+    if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
+    chartInstances[canvasId] = new Chart(canvas, {
+      type: 'line',
+      data: { labels: timeLabels, datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'bottom', labels: { font: { family: "'DM Mono', monospace", size: 11 }, boxWidth: 12, padding: 8 } },
+          tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.raw > 0 ? '+' : ''}${ctx.raw}` } }
+        },
+        scales: {
+          x: { ticks: { font: { family: "'DM Mono', monospace", size: 10 }, maxTicksLimit: 6 }, grid: { color: '#f0efec' } },
+          y: { ticks: { font: { family: "'DM Mono', monospace", size: 10 }, callback: v => v > 0 ? '+' + v : v }, grid: { color: '#f0efec' } }
+        }
+      }
+    });
+  });
+
+  // Stats
+  const statsEl = document.getElementById('stats-' + game.id);
+  if (statsEl) {
+    const ml = game.markets['Moneyline'] || {};
+    const mlEntries = Object.entries(ml);
+    const polls = game.history['Moneyline'] ? Object.values(game.history['Moneyline'])[0]?.length : 0;
+    statsEl.innerHTML = `
+      <div class="stat-pill"><span>Polls today</span><strong>${polls || 0}</strong></div>
+      ${mlEntries.map(([label, data]) => `<div class="stat-pill"><span>${getAbbr(label)}</span><strong>${formatOdds(data.odds)}</strong></div>`).join('')}
+      <div class="stat-pill"><span>Source</span><strong>DraftKings</strong></div>`;
+  }
+}
+
+loadGames();
+setInterval(loadGames, 5 * 60 * 1000);
+</script>
+</body>
+</html>
